@@ -3,9 +3,9 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>MiniCorner Text Coloring</title>
-<meta name="claude:search" content="A simple text coloring tool for Petit Planet MiniCorner captions. Type a caption, select words and click color swatches; the page inserts the shortest color codes, shows a colored preview and counts characters against the 92-character limit. Then copy the caption and paste it into the game.">
-<meta name="description" content="Color your Petit Planet MiniCorner captions without typing code.">
+<title>Petit Planet Text Color Picker</title>
+<meta name="claude:search" content="A simple text color picker for Petit Planet MiniCorner posts and chat. Type your text, select words and click color swatches; the page inserts the shortest color codes, shows a colored preview and counts characters against the 92-character limit. Then copy the text and paste it into the game.">
+<meta name="description" content="Add colored text to your Petit Planet MiniCorner posts and chat without typing code.">
 <meta name="color-scheme" content="light">
 <style>
   :root { --bg: #f6f1ea; --ink: #3a3442; --muted: #8a8294; --line: #e6ddd2; --accent: #ff7fa3; --bad: #e5484d; --ok: #3bb273; }
@@ -59,15 +59,17 @@
 
   ol.how { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
   footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 8px; }
+  .feedback { text-align: center; font-size: 14px; margin: 4px 0 12px; }
+  .feedback a { color: #d6457a; font-weight: 600; }
 </style>
 </head>
 <body>
 <main>
-  <h1>MiniCorner Text Coloring</h1>
-  <p class="sub">Color your Petit Planet MiniCorner captions without typing any code.</p>
+  <h1>Petit Planet Text Color Picker</h1>
+  <p class="sub">Add colored text to your MiniCorner posts and chat messages without typing any code.</p>
 
   <div class="card">
-    <p class="label">1. Type your caption <span class="hint">Press Enter for a new line</span></p>
+    <p class="label">1. Type your text <span class="hint">Press Enter for a new line</span></p>
     <textarea id="text" spellcheck="false" placeholder="Type here, then pick a color below"></textarea>
     <div class="meter"><div id="meter"></div></div>
     <div class="row" style="justify-content: space-between; margin-top: 6px;">
@@ -96,12 +98,12 @@
 
   <div class="card">
     <div class="row">
-      <button class="btn primary" id="copy">Copy caption</button>
+      <button class="btn primary" id="copy">Copy text</button>
       <button class="btn" id="removeColors">Remove colors</button>
       <button class="btn" id="clear">Clear</button>
       <span id="copied" class="copied"></span>
     </div>
-    <p class="hint" style="margin: 10px 0 0;">Then paste it into your MiniCorner post description.</p>
+    <p class="hint" style="margin: 10px 0 0;">Then paste it into a MiniCorner post or the in-game chat.</p>
   </div>
 
   <div class="card">
@@ -110,9 +112,11 @@
       <li>A color applies to everything after it, until the next color.</li>
       <li>To color only some words, select them and click a color.</li>
       <li>The little codes like <code>&lt;#F00&gt;</code> are what the game reads. Each color costs 6 characters, and they're kept as short as possible.</li>
-      <li>MiniCorner allows 92 characters including the codes. Anything past that gets cut off.</li>
+      <li>MiniCorner posts allow 92 characters including the codes. Anything past that gets cut off. Chat may have a different limit.</li>
     </ol>
   </div>
+
+  <p class="feedback">Found a bug or have a feature request? <a href="https://github.com/SamLJackson2/minicorner-colorer/issues">Make a post on the issues page</a>. You'll need a free GitHub account.</p>
 
   <footer>Fan-made tool, not affiliated with HoYoverse. The preview is approximate: the in-game font and layout differ. Entirely vibe-coded with AI, just like Petit Planet.</footer>
 </main>
@@ -228,7 +232,7 @@ function render() {
   const box = document.getElementById('preview');
   box.replaceChildren();
   const s = ta.value;
-  if (!s) { box.append(Object.assign(document.createElement('span'), { className: 'empty', textContent: 'Your caption will appear here' })); return; }
+  if (!s) { box.append(Object.assign(document.createElement('span'), { className: 'empty', textContent: 'Your text will appear here' })); return; }
   let color = null, i = 0;
   for (const t of tokens(s)) {
     const cut = i >= LIMIT;
@@ -312,7 +316,7 @@ document.getElementById('copy').addEventListener('click', async () => {
   update();
   try { await navigator.clipboard.writeText(ta.value); }
   catch { ta.select(); document.execCommand('copy'); }
-  copied.textContent = 'Copied! Now paste it in MiniCorner.';
+  copied.textContent = 'Copied! Now paste it into the game.';
   setTimeout(() => { copied.textContent = ''; }, 2500);
 });
 document.getElementById('removeColors').addEventListener('click', () => {
