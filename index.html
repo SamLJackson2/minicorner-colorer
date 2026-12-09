@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>MiniCorner Text Colorer</title>
+<meta name="claude:search" content="A simple text colorer for Petit Planet MiniCorner captions. Type a caption, select words and click color swatches; the page inserts the shortest color codes, shows a colored preview and counts characters against the 92-character limit. Then copy the caption and paste it into the game.">
+<meta name="description" content="Color your Petit Planet MiniCorner captions without typing code.">
+<meta name="color-scheme" content="light">
+<style>
+  :root { --bg: #f6f1ea; --ink: #3a3442; --muted: #8a8294; --line: #e6ddd2; --accent: #ff7fa3; --bad: #e5484d; --ok: #3bb273; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, "Segoe UI", sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 24px 16px 40px; }
+  h1 { font-size: 24px; margin: 0; }
+  .sub { color: var(--muted); margin: 4px 0 20px; }
+  .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.06); margin-bottom: 16px; }
+  .label { font-weight: 600; font-size: 14px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .hint { color: var(--muted); font-size: 13px; font-weight: 400; }
+
+  textarea {
+    width: 100%; min-height: 90px; resize: vertical; padding: 12px; border: 2px solid var(--line); border-radius: 12px;
+    font: 16px/1.5 ui-monospace, Consolas, monospace; color: var(--ink); background: #fffdfa;
+  }
+  textarea:focus { outline: none; border-color: var(--accent); }
+  textarea.over { border-color: var(--bad); }
+
+  .count { font: 600 15px ui-monospace, Consolas, monospace; }
+  .count.near { color: #d98a14; }
+  .count.over { color: var(--bad); }
+  .meter { height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; margin-top: 8px; }
+  .meter div { height: 100%; width: 0; background: var(--ok); transition: width .15s; }
+  .warn { color: var(--bad); font-size: 13px; margin: 8px 0 0; }
+
+  .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
+  .swatch {
+    aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; cursor: pointer; padding: 0;
+    box-shadow: 0 0 0 1px var(--line); transition: transform .1s;
+  }
+  .swatch:hover, .swatch:focus-visible { transform: scale(1.12); box-shadow: 0 0 0 2px var(--accent); outline: none; }
+  .custom { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; font-size: 14px; }
+  input[type=color] { width: 44px; height: 36px; border: none; padding: 0; background: none; cursor: pointer; }
+
+  button.btn { font: inherit; font-size: 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  button.btn:hover { border-color: var(--accent); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; font-size: 16px; padding: 12px 20px; }
+  .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .copied { color: var(--ok); font-weight: 600; font-size: 14px; }
+
+  .preview {
+    border-radius: 12px; padding: 14px 16px; min-height: 56px; font-size: 20px; line-height: 1.4;
+    font-family: "Segoe UI Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
+    background: #fffdf8; color: #3a3442; border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere;
+  }
+  .preview.dark { background: #2c2838; color: #f2eff7; border-color: #2c2838; }
+  .preview .cut { opacity: .3; text-decoration: line-through; }
+  .preview .empty { color: var(--muted); font-style: italic; }
+  .bgtoggle { font-size: 13px; color: var(--muted); display: inline-flex; gap: 6px; align-items: center; }
+
+  ol.how { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
+  footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>MiniCorner Text Colorer</h1>
+  <p class="sub">Color your Petit Planet MiniCorner captions without typing any code.</p>
+
+  <div class="card">
+    <p class="label">1. Type your caption <span class="hint">Press Enter for a new line</span></p>
+    <textarea id="text" spellcheck="false" placeholder="Type here, then pick a color below"></textarea>
+    <div class="meter"><div id="meter"></div></div>
+    <div class="row" style="justify-content: space-between; margin-top: 6px;">
+      <span class="hint">Colors and line breaks count toward the limit.</span>
+      <span id="count" class="count"></span>
+    </div>
+    <p id="warn" class="warn" hidden></p>
+  </div>
+
+  <div class="card">
+    <p class="label">2. Pick a color <span class="hint">Select some words first to color just those</span></p>
+    <div id="swatches" class="swatches"></div>
+    <div class="custom">
+      <span>Other color:</span>
+      <input type="color" id="picker" value="#ff66aa" aria-label="Choose any color">
+      <button class="btn" id="usePicker">Use this color</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <p class="label">3. Preview
+      <label class="bgtoggle"><input type="checkbox" id="dark"> Dark background</label>
+    </p>
+    <div id="preview" class="preview"></div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button class="btn primary" id="copy">Copy caption</button>
+      <button class="btn" id="removeColors">Remove colors</button>
+      <button class="btn" id="clear">Clear</button>
+      <span id="copied" class="copied"></span>
+    </div>
+    <p class="hint" style="margin: 10px 0 0;">Then paste it into your MiniCorner post description.</p>
+  </div>
+
+  <div class="card">
+    <p class="label">How it works</p>
+    <ol class="how">
+      <li>A color applies to everything after it, until the next color.</li>
+      <li>To color only some words, select them and click a color.</li>
+      <li>The little codes like <code>&lt;#F00&gt;</code> are what the game reads. Each color costs 6 characters, and they're kept as short as possible.</li>
+      <li>MiniCorner allows 92 characters including the codes. Anything past that gets cut off.</li>
+    </ol>
+  </div>
+
+  <footer>Fan-made tool, not affiliated with HoYoverse. The preview is approximate: the in-game font and layout differ. Entirely vibe-coded with AI, just like Petit Planet.</footer>
+</main>
+
+<script>
+(() => {
+'use strict';
+
+const LIMIT = 92; // MiniCorner description limit, codes included
+const COLORS = [
+  ['F00', 'Red'], ['F60', 'Orange'], ['FA0', 'Amber'], ['FF0', 'Yellow'], ['8F0', 'Lime'], ['0C0', 'Green'],
+  ['0FA', 'Mint'], ['0FF', 'Cyan'], ['0AF', 'Sky blue'], ['05F', 'Blue'], ['80F', 'Purple'], ['C0F', 'Violet'],
+  ['F0F', 'Magenta'], ['F6A', 'Pink'], ['FA8', 'Peach'], ['A52', 'Brown'], ['FFF', 'White'], ['888', 'Grey'], ['000', 'Black'],
+];
+
+// Tags this tool writes. Everything else is shown as plain text.
+const TOKEN = /(<#[0-9a-f]{3}>|<#[0-9a-f]{6}>|<br>)/i;
+const isColor = (t) => /^<#[0-9a-f]{3}([0-9a-f]{3})?>$/i.test(t);
+const isBr = (t) => t.toLowerCase() === '<br>';
+const tokens = (s) => s.split(TOKEN).filter(Boolean);
+
+// <#FF0000> -> <#F00> when possible.
+function normColor(t) {
+  let h = t.slice(2, -1).toUpperCase();
+  if (h.length === 6 && h[0] === h[1] && h[2] === h[3] && h[4] === h[5]) h = h[0] + h[2] + h[4];
+  return `<#${h}>`;
+}
+
+// Remove wasted characters: a color right before another color, or a color that is already active.
+// A color at the very end is kept, since the user is probably about to type.
+function tidy(s) {
+  let out = '', active = null, pending = null;
+  for (const t of tokens(s)) {
+    if (isColor(t)) { pending = normColor(t); continue; }
+    if (pending && pending !== active) { out += pending; active = pending; }
+    pending = null;
+    out += t;
+  }
+  if (pending && pending !== active) out += pending;
+  return out;
+}
+
+// Caret positions measured in visible text (codes skipped), so they survive tidy().
+function visibleBefore(s, pos) {
+  let n = 0, i = 0;
+  for (const t of tokens(s)) {
+    if (i >= pos) break;
+    if (isColor(t)) { i += t.length; continue; }
+    if (isBr(t)) { n += 1; i += t.length; continue; }
+    const take = Math.min(t.length, pos - i);
+    n += take; i += t.length;
+  }
+  return n;
+}
+function posAfterVisible(s, n) {
+  let i = 0;
+  for (const t of tokens(s)) {
+    if (n === 0 && !isColor(t)) return i;      // stop before the next text, after any color codes
+    if (isColor(t)) { i += t.length; continue; }
+    const len = isBr(t) ? 1 : t.length;
+    if (n < len) return i + (isBr(t) ? 0 : n);
+    n -= len; i += t.length;
+  }
+  return i;
+}
+
+// Don't let a click land inside a code.
+function snap(s, pos, toEnd) {
+  let i = 0;
+  for (const t of tokens(s)) {
+    if ((isColor(t) || isBr(t)) && pos > i && pos < i + t.length) return toEnd ? i + t.length : i;
+    i += t.length;
+  }
+  return pos;
+}
+
+function colorAt(s, pos) {
+  let i = 0, c = null;
+  for (const t of tokens(s)) {
+    if (i >= pos) break;
+    if (isColor(t)) c = normColor(t);
+    i += t.length;
+  }
+  return c;
+}
+
+const ta = document.getElementById('text');
+
+function setText(next, caretVisible) {
+  ta.value = tidy(next);
+  ta.focus();
+  const p = posAfterVisible(ta.value, caretVisible);
+  ta.setSelectionRange(p, p);
+  update();
+}
+
+function applyColor(hex) {
+  const s = ta.value;
+  const a = snap(s, ta.selectionStart, false);
+  const b = snap(s, ta.selectionEnd, true);
+  const tag = `<#${hex}>`;
+  if (a === b) {
+    setText(s.slice(0, a) + tag + s.slice(a), visibleBefore(s, a));
+    return;
+  }
+  // Color only the selection: afterwards, switch back to the color that was there before.
+  const after = s.slice(b);
+  const restore = after && colorAt(s, b) ? colorAt(s, b) : '';
+  setText(s.slice(0, a) + tag + s.slice(a, b) + restore + after, visibleBefore(s, b));
+}
+
+function render() {
+  const box = document.getElementById('preview');
+  box.replaceChildren();
+  const s = ta.value;
+  if (!s) { box.append(Object.assign(document.createElement('span'), { className: 'empty', textContent: 'Your caption will appear here' })); return; }
+  let color = null, i = 0;
+  for (const t of tokens(s)) {
+    const cut = i >= LIMIT;
+    i += t.length;
+    if (isColor(t) && !cut) { color = '#' + t.slice(2, -1); continue; }
+    const span = document.createElement('span');
+    if (isBr(t) && !cut) { box.append(document.createElement('br')); continue; }
+    span.textContent = t;
+    if (color) span.style.color = color;
+    if (cut) span.className = 'cut';
+    else if (i > LIMIT) { // this piece crosses the limit: split it
+      const keep = t.length - (i - LIMIT);
+      span.textContent = t.slice(0, keep);
+      box.append(span);
+      const rest = document.createElement('span');
+      rest.textContent = t.slice(keep);
+      rest.className = 'cut';
+      if (color) rest.style.color = color;
+      box.append(rest);
+      continue;
+    }
+    box.append(span);
+  }
+}
+
+function update() {
+  const n = ta.value.length;
+  const over = n > LIMIT;
+  const count = document.getElementById('count');
+  count.textContent = `${n} / ${LIMIT}`;
+  count.className = 'count' + (over ? ' over' : n > LIMIT - 10 ? ' near' : '');
+  const meter = document.getElementById('meter');
+  meter.style.width = `${Math.min(100, (n / LIMIT) * 100)}%`;
+  meter.style.background = over ? 'var(--bad)' : n > LIMIT - 10 ? '#d98a14' : 'var(--ok)';
+  ta.classList.toggle('over', over);
+  const warn = document.getElementById('warn');
+  warn.hidden = !over;
+  warn.textContent = over ? `${n - LIMIT} character${n - LIMIT === 1 ? '' : 's'} too long. The crossed-out part of the preview will be cut off in game.` : '';
+  render();
+  try { localStorage.setItem('minicorner.colorer.text', ta.value); } catch {}
+}
+
+// Swatches
+const sw = document.getElementById('swatches');
+for (const [hex, name] of COLORS) {
+  const b = document.createElement('button');
+  b.className = 'swatch';
+  b.style.background = '#' + hex;
+  b.title = name;
+  b.setAttribute('aria-label', name);
+  b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the text selection
+  b.addEventListener('click', () => applyColor(hex));
+  sw.append(b);
+}
+
+// Custom color, rounded to the 3-digit form (6 characters instead of 9).
+const picker = document.getElementById('picker');
+const short = () => [1, 3, 5].map((i) => Math.round(parseInt(picker.value.slice(i, i + 2), 16) / 17).toString(16).toUpperCase()).join('');
+const usePicker = document.getElementById('usePicker');
+usePicker.addEventListener('mousedown', (e) => e.preventDefault());
+usePicker.addEventListener('click', () => applyColor(short()));
+
+// Remember the selection so the color picker dialog doesn't lose it.
+let saved = null;
+picker.addEventListener('mousedown', () => { saved = [ta.selectionStart, ta.selectionEnd]; });
+picker.addEventListener('change', () => { if (saved) ta.setSelectionRange(...saved); });
+
+// Enter = line break code
+ta.addEventListener('keydown', (e) => {
+  if (e.key !== 'Enter') return;
+  e.preventDefault();
+  const a = ta.selectionStart, b = ta.selectionEnd;
+  ta.setRangeText('<br>', a, b, 'end');
+  update();
+});
+ta.addEventListener('input', update);
+
+const copied = document.getElementById('copied');
+document.getElementById('copy').addEventListener('click', async () => {
+  ta.value = tidy(ta.value).replace(/(<#[0-9a-f]{3,6}>)+$/i, ''); // a color at the very end does nothing
+  update();
+  try { await navigator.clipboard.writeText(ta.value); }
+  catch { ta.select(); document.execCommand('copy'); }
+  copied.textContent = 'Copied! Now paste it in MiniCorner.';
+  setTimeout(() => { copied.textContent = ''; }, 2500);
+});
+document.getElementById('removeColors').addEventListener('click', () => {
+  ta.value = ta.value.replace(/<#[0-9a-f]{3}([0-9a-f]{3})?>/gi, '');
+  update();
+});
+document.getElementById('clear').addEventListener('click', () => { ta.value = ''; ta.focus(); update(); });
+document.getElementById('dark').addEventListener('change', (e) => document.getElementById('preview').classList.toggle('dark', e.target.checked));
+
+try { ta.value = localStorage.getItem('minicorner.colorer.text') || ''; } catch {}
+update();
+})();
+</script>
+</body>
+</html>
