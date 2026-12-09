@@ -61,6 +61,9 @@
   footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 8px; }
   .feedback { text-align: center; font-size: 14px; margin: 4px 0 12px; }
   .feedback a { color: #d6457a; font-weight: 600; }
+  .thanks p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
+  .thanks .code-row { margin: 0 0 10px; }
+  .star-code { font: 700 18px ui-monospace, Consolas, monospace; letter-spacing: .04em; background: #fff2f6; color: #c23a6d; padding: 6px 12px; border-radius: 10px; user-select: all; }
 </style>
 </head>
 <body>
@@ -114,6 +117,17 @@
       <li>The little codes like <code>&lt;#F00&gt;</code> are what the game reads. Each color costs 6 characters, and they're kept as short as possible.</li>
       <li>MiniCorner posts allow 92 characters including the codes. Anything past that gets cut off. Chat may have a different limit.</li>
     </ol>
+  </div>
+
+  <div class="card thanks">
+    <p class="label">Say thanks</p>
+    <p>If you'd like to thank me in game, my star code is:</p>
+    <div class="row code-row">
+      <span class="star-code" id="starCode">USA-QKFZUMQQ</span>
+      <button class="btn" id="copyStar">Copy code</button>
+      <span id="starCopied" class="copied"></span>
+    </div>
+    <p>If I'm online, come chat with me, or leave an impression on my planet if I'm not around!</p>
   </div>
 
   <p class="feedback">Found a bug or have a feature request? <a href="https://github.com/SamLJackson2/minicorner-colorer/issues">Make a post on the issues page</a>. You'll need a free GitHub account.</p>
@@ -324,6 +338,17 @@ document.getElementById('removeColors').addEventListener('click', () => {
   update();
 });
 document.getElementById('clear').addEventListener('click', () => { ta.value = ''; ta.focus(); update(); });
+document.getElementById('copyStar').addEventListener('click', async () => {
+  const code = document.getElementById('starCode').textContent;
+  try { await navigator.clipboard.writeText(code); }
+  catch {
+    const tmp = document.createElement('textarea'); tmp.value = code; document.body.append(tmp); tmp.select();
+    document.execCommand('copy'); tmp.remove();
+  }
+  const msg = document.getElementById('starCopied');
+  msg.textContent = 'Copied!';
+  setTimeout(() => { msg.textContent = ''; }, 2000);
+});
 document.getElementById('dark').addEventListener('change', (e) => document.getElementById('preview').classList.toggle('dark', e.target.checked));
 
 try { ta.value = localStorage.getItem('minicorner.colorer.text') || ''; } catch {}
