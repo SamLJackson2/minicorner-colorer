@@ -1,4 +1,4 @@
-# MiniCorner Text Colorer
+# MiniCorner Text Coloring
 
 A simple page for coloring Petit Planet MiniCorner captions without typing any code.
 Type your caption, click colors, check the preview, then copy and paste it into MiniCorner.
