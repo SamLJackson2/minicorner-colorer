@@ -52,6 +52,29 @@
     font: 16px/1.5 ui-monospace, Consolas, monospace; color: var(--ink); background: var(--field);
   }
   textarea:focus { outline: none; border-color: var(--accent); }
+  .tawrap { position: relative; }
+  .tawrap textarea { padding-bottom: 46px; display: block; }
+  .symbtn {
+    position: absolute; right: 24px; bottom: 10px; font: 600 13px system-ui, sans-serif; padding: 6px 12px; border-radius: 999px;
+    border: 1px solid var(--line); background: var(--card); color: var(--ink); cursor: pointer; box-shadow: 0 1px 3px var(--shadow);
+  }
+  .symbtn:hover, .symbtn:focus-visible { border-color: var(--accent); outline: none; }
+  .sympop {
+    position: absolute; z-index: 20; width: 292px; max-width: calc(100vw - 32px); background: var(--card); color: var(--ink);
+    border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 28px rgba(0,0,0,.28); display: flex; flex-direction: column;
+  }
+  .sympop[hidden] { display: none; }
+  .sympop.side { left: calc(100% + 12px); top: 0; }
+  .sympop.below { right: 0; top: calc(100% + 6px); }
+  .symhead { display: flex; align-items: center; justify-content: space-between; padding: 8px 8px 6px 12px; border-bottom: 1px solid var(--line); font-size: 13px; font-weight: 600; }
+  .symclose { border: none; background: none; font-size: 20px; line-height: 1; color: var(--muted); cursor: pointer; padding: 0 4px; }
+  .symclose:hover { color: var(--ink); }
+  .symbody { overflow-y: auto; max-height: 230px; padding: 8px 10px 10px; }
+  .sympop .symgroup h3 { font-size: 11px; margin-bottom: 4px; }
+  .sympop .syms { gap: 4px; }
+  .sympop .sym { min-width: 32px; height: 32px; padding: 0 6px; font-size: 17px; border-radius: 8px; }
+  .sympop .sym.wide { font-size: 13px; }
+  .symbtn[aria-expanded=true] { border-color: var(--accent); background: var(--accent); color: #fff; }
   textarea.over { border-color: var(--bad); }
 
   .count { font: 600 15px ui-monospace, Consolas, monospace; }
@@ -145,7 +168,14 @@
 
   <div class="card">
     <p class="label">1. Type your caption <span class="hint">Press Enter for a new line</span></p>
-    <textarea id="text" spellcheck="false" placeholder="Type here, then pick a color below"></textarea>
+    <div class="tawrap">
+      <textarea id="text" spellcheck="false" placeholder="Type here, then pick a color below"></textarea>
+      <button class="symbtn" id="openSymbols" type="button" aria-expanded="false" aria-controls="symPop">Symbols</button>
+      <div class="sympop" id="symPop" hidden>
+        <div class="symhead"><span>Symbols <span class="hint">1 character each</span></span><button class="symclose" id="closeSymbols" type="button" aria-label="Close symbols">&times;</button></div>
+        <div class="symbody"><div id="symbols"></div></div>
+      </div>
+    </div>
     <div class="meter"><div id="meter"></div></div>
     <div class="row" style="justify-content: space-between; margin-top: 6px;">
       <span class="hint">Colors and line breaks count toward the limit.</span>
@@ -192,11 +222,6 @@
     <p class="hint" style="margin: 8px 0 0;">Select some words first to fade just those. Otherwise the whole caption fades.</p>
   </details>
 
-  <details class="card fold">
-    <summary>Add symbols <span class="hint">Optional. ♥ ★ ♪ and more, 1 character each</span></summary>
-    <div id="symbols"></div>
-  </details>
-
   <div class="card">
     <p class="label">How it works</p>
     <ol class="how">
@@ -204,7 +229,7 @@
       <li>To color only some words, select them and click a color.</li>
       <li>The little codes like <code>&lt;#F00&gt;</code> are what the game reads. Each color costs 6 characters (9 for a full color code), and they're kept as short as possible.</li>
       <li>A gradient is many small color changes, so it uses more characters. The gradient maker picks the smoothest fade that still fits in the limit.</li>
-      <li>Symbols are normal characters, so each one costs just 1 character. Only symbols that show up in game are listed. Bracket pairs wrap any selected words.</li>
+      <li>The Symbols button in the text box adds symbols. They're normal characters, so each one costs just 1 character. Only symbols that show up in game are listed. Bracket pairs wrap any selected words.</li>
       <li>MiniCorner allows 92 characters including the codes. Anything past that gets cut off.</li>
     </ol>
   </div>
@@ -335,9 +360,9 @@ function colorAt(s, pos) {
 
 const ta = document.getElementById('text');
 
-function setText(next, caretVisible) {
+function setText(next, caretVisible, focus = true) {
   ta.value = tidy(next);
-  ta.focus();
+  if (focus) ta.focus();
   const p = posAfterVisible(ta.value, caretVisible);
   ta.setSelectionRange(p, p);
   update();
@@ -467,6 +492,32 @@ const rgbToCode = (rgb, exact) => exact
   : rgb.map((v) => Math.round(v / 17).toString(16)).join('').toUpperCase();
 const validHex = (v) => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim());
 const fullHex = (v) => '#' + rgbToCode(hexToRgb(v.trim()), true).toLowerCase();
+
+// Symbols picker: a small box beside the text box (or under it on narrow screens).
+// The text box keeps focus, so typing and backspace keep working while it's open.
+const symPop = document.getElementById('symPop');
+const symBtn = document.getElementById('openSymbols');
+function placeSymbols() {
+  const r = ta.getBoundingClientRect();
+  const side = r.right + 12 + symPop.offsetWidth <= document.documentElement.clientWidth - 8;
+  symPop.classList.toggle('side', side);
+  symPop.classList.toggle('below', !side);
+}
+function toggleSymbols(open) {
+  symPop.hidden = !open;
+  symBtn.setAttribute('aria-expanded', String(open));
+  if (open) placeSymbols();
+}
+symBtn.addEventListener('mousedown', (e) => e.preventDefault()); // keep the cursor in the text box
+symBtn.addEventListener('click', () => { toggleSymbols(symPop.hidden); ta.focus(); });
+document.getElementById('closeSymbols').addEventListener('mousedown', (e) => e.preventDefault());
+document.getElementById('closeSymbols').addEventListener('click', () => toggleSymbols(false));
+symPop.addEventListener('mousedown', (e) => { if (e.target.closest('button')) e.preventDefault(); });
+document.addEventListener('pointerdown', (e) => {
+  if (!symPop.hidden && !symPop.contains(e.target) && e.target !== symBtn && e.target !== ta) toggleSymbols(false);
+});
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !symPop.hidden) toggleSymbols(false); });
+addEventListener('resize', () => { if (!symPop.hidden) placeSymbols(); });
 
 // Custom color: picker plus a typed code. Rounded to the short form unless "exact" is ticked.
 const picker = document.getElementById('picker');
