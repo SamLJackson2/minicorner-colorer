@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MiniCorner Text Coloring</title>
-<meta name="claude:search" content="A simple text coloring tool for Petit Planet MiniCorner captions. Type a caption, select words and click color swatches; the page inserts the shortest color codes, shows a colored preview and counts characters against the 92-character limit. Then copy the caption and paste it into MiniCorner.">
-<meta name="description" content="Color your Petit Planet MiniCorner captions without typing code.">
+<meta name="claude:search" content="A simple text coloring tool for Petit Planet MiniCorner captions. Type a caption, select words and click color swatches; the page inserts the shortest color codes, offers symbols confirmed to show in game, shows a colored preview and counts characters against the 92-character limit. Then copy the caption and paste it into MiniCorner.">
+<meta name="description" content="Color your Petit Planet MiniCorner captions and add symbols without typing code.">
 <meta name="color-scheme" content="light">
 <style>
   :root { --bg: #f6f1ea; --ink: #3a3442; --muted: #8a8294; --line: #e6ddd2; --accent: #ff7fa3; --bad: #e5484d; --ok: #3bb273; }
@@ -39,6 +39,16 @@
   }
   .swatch:hover, .swatch:focus-visible { transform: scale(1.12); box-shadow: 0 0 0 2px var(--accent); outline: none; }
   .custom { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; font-size: 14px; }
+  .symgroup { margin: 0 0 10px; }
+  .symgroup:last-child { margin-bottom: 0; }
+  .symgroup h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
+  .syms { display: flex; flex-wrap: wrap; gap: 6px; }
+  .sym {
+    min-width: 38px; height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: #fffdfa;
+    font: 19px/1 "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif; color: var(--ink); cursor: pointer; transition: transform .1s;
+  }
+  .sym.wide { font-size: 15px; }
+  .sym:hover, .sym:focus-visible { transform: scale(1.1); border-color: var(--accent); outline: none; }
   input[type=color] { width: 44px; height: 36px; border: none; padding: 0; background: none; cursor: pointer; }
 
   button.btn { font: inherit; font-size: 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
@@ -69,7 +79,7 @@
 <body>
 <main>
   <h1>MiniCorner Text Coloring</h1>
-  <p class="sub">Color your Petit Planet MiniCorner captions without typing any code.</p>
+  <p class="sub">Color your Petit Planet MiniCorner captions and add symbols without typing any code.</p>
 
   <div class="card">
     <p class="label">1. Type your caption <span class="hint">Press Enter for a new line</span></p>
@@ -93,7 +103,12 @@
   </div>
 
   <div class="card">
-    <p class="label">3. Preview
+    <p class="label">3. Add symbols <span class="hint">1 character each. Click to add at the cursor</span></p>
+    <div id="symbols"></div>
+  </div>
+
+  <div class="card">
+    <p class="label">4. Preview
       <label class="bgtoggle"><input type="checkbox" id="dark"> Dark background</label>
     </p>
     <div id="preview" class="preview"></div>
@@ -115,6 +130,7 @@
       <li>A color applies to everything after it, until the next color.</li>
       <li>To color only some words, select them and click a color.</li>
       <li>The little codes like <code>&lt;#F00&gt;</code> are what the game reads. Each color costs 6 characters, and they're kept as short as possible.</li>
+      <li>Symbols are normal characters, so each one costs just 1 character. Only symbols that show up in game are listed. Bracket pairs wrap any selected words.</li>
       <li>MiniCorner allows 92 characters including the codes. Anything past that gets cut off.</li>
     </ol>
   </div>
@@ -145,6 +161,19 @@ const COLORS = [
   ['0FA', 'Mint'], ['0FF', 'Cyan'], ['0AF', 'Sky blue'], ['05F', 'Blue'], ['80F', 'Purple'], ['C0F', 'Violet'],
   ['F0F', 'Magenta'], ['F6A', 'Pink'], ['FA8', 'Peach'], ['A52', 'Brown'], ['FFF', 'White'], ['888', 'Grey'], ['000', 'Black'],
 ];
+
+// Symbols confirmed to show up in a real MiniCorner post. A two-character entry like 【】 is a bracket pair.
+const SYMBOLS = [
+  ['Hearts and nature', '♥ ♡ ★ ☆ ✿ ❀ ✽ ☀ ☁ ☂ ☃ ☯ ♻'],
+  ['Music', '♪ ♫ ♬ ♩'],
+  ['Shapes', '● ○ ◆ ◇ ■ □ ▲ △ ▼ ▽ ◀ ▶ ♦ ♣ ♠ ♤ ♧ ♢ ✚ ✓'],
+  ['Arrows', '→ ← ↑ ↓ ↔ ↕ ⇒ ⇐ ↗ ↘'],
+  ['Marks', '∞ ≈ ≠ ± × ÷ ° ¿ ¡ … « » ※ † § ™ © ® • ・ ～'],
+  ['Brackets and lines', '【】 「」 『』 〔〕 ─ │ ═ ║ ░ ▒ ▓ █ ▀ ▄'],
+  ['Letters and numbers', 'Ⓐ Ⓑ Ⓒ ⒜ ⒝ ⒞ ａ ｂ ｃ ¹ ² ³ ⑴ ⑵ ⑶ ① ② ③ ⓪'],
+  ['Faces', '(｡♥‿♥｡) (ﾉ´ヮ`)ﾉ (•‿•) ‿ ｡'],
+];
+const PAIRS = new Set(['【】', '「」', '『』', '〔〕']);
 
 // Tags this tool writes. Everything else is shown as plain text.
 const TOKEN = /(<#[0-9a-f]{3}>|<#[0-9a-f]{6}>|<br>)/i;
@@ -300,6 +329,42 @@ for (const [hex, name] of COLORS) {
   b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the text selection
   b.addEventListener('click', () => applyColor(hex));
   sw.append(b);
+}
+
+// Symbols: insert at the cursor. A bracket pair wraps the selection, or puts the cursor between the brackets.
+function insertSymbol(sym) {
+  const s = ta.value;
+  const a = snap(s, ta.selectionStart, false);
+  const b = snap(s, ta.selectionEnd, true);
+  let next, caret;
+  if (PAIRS.has(sym)) {
+    next = s.slice(0, a) + sym[0] + s.slice(a, b) + sym[1] + s.slice(b);
+    caret = a === b ? a + 1 : b + 2;
+  } else {
+    next = s.slice(0, b) + sym + s.slice(b);
+    caret = b + sym.length;
+  }
+  setText(next, visibleBefore(next, caret));
+}
+const symBox = document.getElementById('symbols');
+for (const [title, list] of SYMBOLS) {
+  const group = document.createElement('div');
+  group.className = 'symgroup';
+  const h = document.createElement('h3');
+  h.textContent = title;
+  const row = document.createElement('div');
+  row.className = 'syms';
+  for (const sym of list.split(' ')) {
+    const b = document.createElement('button');
+    b.className = 'sym' + (sym.length > 2 ? ' wide' : '');
+    b.textContent = sym;
+    b.title = PAIRS.has(sym) ? 'Bracket pair (2 characters)' : sym.length > 1 ? `${sym.length} characters` : sym;
+    b.addEventListener('mousedown', (e) => e.preventDefault()); // keep the text selection
+    b.addEventListener('click', () => insertSymbol(sym));
+    row.append(b);
+  }
+  group.append(h, row);
+  symBox.append(group);
 }
 
 // Custom color, rounded to the 3-digit form (6 characters instead of 9).
