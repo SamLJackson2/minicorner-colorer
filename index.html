@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>MiniCorner Text Coloring</title>
 <meta name="claude:search" content="A simple text coloring tool for Petit Planet MiniCorner captions. Type a caption, select words and click color swatches; the page inserts the shortest color codes, offers symbols confirmed to show in game, shows a colored preview and counts characters against the 92-character limit. Then copy the caption and paste it into MiniCorner.">
-<meta name="description" content="Color your Petit Planet MiniCorner captions and add symbols without typing code.">
+<meta name="description" content="Color your Petit Planet MiniCorner captions, make gradients and add symbols without typing code.">
 <script>try { document.documentElement.dataset.theme = localStorage.getItem('minicorner.theme') || 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }</script>
 <style>
   :root {
@@ -68,11 +68,11 @@
   }
   .swatch:hover, .swatch:focus-visible { transform: scale(1.12); box-shadow: 0 0 0 2px var(--accent); outline: none; }
   .custom { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; font-size: 14px; }
-  .symcard summary { font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; list-style: none; }
-  .symcard summary::-webkit-details-marker { display: none; }
-  .symcard summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
-  .symcard[open] summary::before { transform: rotate(90deg); }
-  .symcard[open] summary { margin-bottom: 12px; }
+  .fold summary { font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; list-style: none; }
+  .fold summary::-webkit-details-marker { display: none; }
+  .fold summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
+  .fold[open] summary::before { transform: rotate(90deg); }
+  .fold[open] summary { margin-bottom: 12px; }
   .symgroup { margin: 0 0 10px; }
   .symgroup:last-child { margin-bottom: 0; }
   .symgroup h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
@@ -84,6 +84,21 @@
   .sym.wide { font-size: 15px; }
   .sym:hover, .sym:focus-visible { transform: scale(1.1); border-color: var(--accent); outline: none; }
   input[type=color] { width: 44px; height: 36px; border: none; padding: 0; background: none; cursor: pointer; }
+  .hex, select { font-size: 14px; padding: 7px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--field); color: var(--ink); }
+  .hex { width: 92px; font-family: ui-monospace, Consolas, monospace; text-transform: uppercase; }
+  .hex.bad { border-color: var(--bad); }
+  .opt { font-size: 13px; display: inline-flex; gap: 6px; align-items: center; cursor: pointer; }
+
+  .gradbar { height: 16px; border-radius: 8px; margin-bottom: 12px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.08); }
+  .stops { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 12px; }
+  .stop { display: inline-flex; align-items: center; }
+  .stop .x { border: none; background: none; color: var(--muted); cursor: pointer; font-size: 18px; padding: 0 4px; }
+  .stop .x:hover { color: var(--bad); }
+  .presets { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .preset { border: none; border-radius: 999px; padding: 6px 12px; color: #fff; font: 600 12px system-ui, sans-serif; text-shadow: 0 1px 2px rgba(0,0,0,.6); cursor: pointer; transition: transform .1s; }
+  .preset:hover, .preset:focus-visible { transform: scale(1.06); outline: none; }
+  .preview.sample { font-size: 18px; min-height: 48px; margin-bottom: 12px; }
+  #gradInfo.over { color: var(--bad); }
 
   button.btn { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
   button.btn:hover { border-color: var(--accent); }
@@ -115,7 +130,7 @@
   <div class="top">
     <div>
       <h1>MiniCorner Text Coloring</h1>
-      <p class="sub">Color your Petit Planet MiniCorner captions and add symbols without typing any code.</p>
+      <p class="sub">Color your Petit Planet MiniCorner captions, make gradients and add symbols without typing any code.</p>
     </div>
     <div class="theme">
       <div class="theme-row">
@@ -158,11 +173,26 @@
     <div class="custom">
       <span>Other color:</span>
       <input type="color" id="picker" value="#ff66aa" aria-label="Choose any color">
+      <input type="text" id="hex" class="hex" value="#FF66AA" maxlength="7" spellcheck="false" autocomplete="off" aria-label="Color code, like #FF66AA">
       <button class="btn" id="usePicker">Use this color</button>
     </div>
+    <label class="opt" style="margin-top: 10px;"><input type="checkbox" id="exact"> Use the full color code <span class="hint">(9 characters instead of 6)</span></label>
   </div>
 
-  <details class="card symcard">
+  <details class="card fold" id="gradCard">
+    <summary>Make a gradient <span class="hint">Fades your text from one color to another</span></summary>
+    <div class="gradbar" id="gradBar"></div>
+    <div class="stops" id="stops"></div>
+    <div class="presets" id="gradPresets"></div>
+    <div id="gradSample" class="preview sample"></div>
+    <div class="row">
+      <button class="btn" id="applyGrad" style="font-weight: 700;">Apply gradient</button>
+      <span class="hint" id="gradInfo"></span>
+    </div>
+    <p class="hint" style="margin: 8px 0 0;">Select some words first to fade just those. Otherwise the whole caption fades.</p>
+  </details>
+
+  <details class="card fold">
     <summary>Add symbols <span class="hint">Optional. ♥ ★ ♪ and more, 1 character each</span></summary>
     <div id="symbols"></div>
   </details>
@@ -172,7 +202,8 @@
     <ol class="how">
       <li>A color applies to everything after it, until the next color.</li>
       <li>To color only some words, select them and click a color.</li>
-      <li>The little codes like <code>&lt;#F00&gt;</code> are what the game reads. Each color costs 6 characters, and they're kept as short as possible.</li>
+      <li>The little codes like <code>&lt;#F00&gt;</code> are what the game reads. Each color costs 6 characters (9 for a full color code), and they're kept as short as possible.</li>
+      <li>A gradient is many small color changes, so it uses more characters. The gradient maker picks the smoothest fade that still fits in the limit.</li>
       <li>Symbols are normal characters, so each one costs just 1 character. Only symbols that show up in game are listed. Bracket pairs wrap any selected words.</li>
       <li>MiniCorner allows 92 characters including the codes. Anything past that gets cut off.</li>
     </ol>
@@ -314,11 +345,11 @@ function applyColor(hex) {
   setText(s.slice(0, a) + tag + s.slice(a, b) + restore + after, visibleBefore(s, b));
 }
 
-function render() {
-  const box = document.getElementById('preview');
+function render() { renderInto(document.getElementById('preview'), ta.value, LIMIT, 'Your caption will appear here'); }
+
+function renderInto(box, s, LIMIT, emptyText) {
   box.replaceChildren();
-  const s = ta.value;
-  if (!s) { box.append(Object.assign(document.createElement('span'), { className: 'empty', textContent: 'Your caption will appear here' })); return; }
+  if (!s) { box.append(Object.assign(document.createElement('span'), { className: 'empty', textContent: emptyText })); return; }
   let color = null, i = 0;
   for (const t of tokens(s)) {
     const cut = i >= LIMIT;
@@ -358,6 +389,7 @@ function update() {
   warn.hidden = !over;
   warn.textContent = over ? `${n - LIMIT} character${n - LIMIT === 1 ? '' : 's'} too long. The crossed-out part of the preview will be cut off in game.` : '';
   render();
+  refreshGrad();
   try { localStorage.setItem('minicorner.colorer.text', ta.value); } catch {}
 }
 
@@ -410,12 +442,189 @@ for (const [title, list] of SYMBOLS) {
   symBox.append(group);
 }
 
-// Custom color, rounded to the 3-digit form (6 characters instead of 9).
+// Color helpers
+const hexToRgb = (h) => {
+  h = h.replace('#', '');
+  if (h.length === 3) h = [...h].map((c) => c + c).join('');
+  return [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
+};
+// 3-digit form (6 characters) unless exact is asked for (9 characters).
+const rgbToCode = (rgb, exact) => exact
+  ? rgb.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('').toUpperCase()
+  : rgb.map((v) => Math.round(v / 17).toString(16)).join('').toUpperCase();
+const validHex = (v) => /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(v.trim());
+const fullHex = (v) => '#' + rgbToCode(hexToRgb(v.trim()), true).toLowerCase();
+
+// Custom color: picker plus a typed code. Rounded to the short form unless "exact" is ticked.
 const picker = document.getElementById('picker');
-const short = () => [1, 3, 5].map((i) => Math.round(parseInt(picker.value.slice(i, i + 2), 16) / 17).toString(16).toUpperCase()).join('');
+const hexIn = document.getElementById('hex');
+const exact = document.getElementById('exact');
+picker.addEventListener('input', () => { hexIn.value = picker.value.toUpperCase(); hexIn.classList.remove('bad'); });
+hexIn.addEventListener('input', () => {
+  const ok = validHex(hexIn.value);
+  hexIn.classList.toggle('bad', !ok && hexIn.value.length > 0);
+  if (ok) picker.value = fullHex(hexIn.value);
+});
 const usePicker = document.getElementById('usePicker');
 usePicker.addEventListener('mousedown', (e) => e.preventDefault());
-usePicker.addEventListener('click', () => applyColor(short()));
+usePicker.addEventListener('click', () => {
+  // A typed 3-digit code is already exact, so keep it as typed.
+  const typed = hexIn.value.trim().replace('#', '');
+  if (/^[0-9a-f]{3}$/i.test(typed)) { applyColor(typed.toUpperCase()); return; }
+  applyColor(rgbToCode(hexToRgb(picker.value), exact.checked));
+});
+
+// Gradient maker: spreads the chosen colors across the selected text (or the whole caption).
+const GRAD_PRESETS = [
+  ['Sunset', ['#ff0000', '#ffaa00', '#ffff00']],
+  ['Ocean', ['#00ffff', '#0055ff']],
+  ['Candy', ['#ff66aa', '#aa00ff']],
+  ['Mint', ['#00ffaa', '#00aaff']],
+  ['Fire', ['#ffff00', '#ff0000']],
+  ['Peach', ['#ffaa88', '#ff66aa']],
+  ['Galaxy', ['#cc00ff', '#0055ff', '#00ffff']],
+  ['Rainbow', ['#ff0000', '#ffaa00', '#ffff00', '#00cc00', '#00aaff', '#8800ff']],
+  ['Silver', ['#ffffff', '#888888']],
+];
+const MAX_STOPS = 6;
+let stops = ['#ff66aa', '#66ccff'];
+
+const stopsBox = document.getElementById('stops');
+const gradBar = document.getElementById('gradBar');
+const gradInfo = document.getElementById('gradInfo');
+const gradSample = document.getElementById('gradSample');
+const gradCard = document.getElementById('gradCard');
+
+function drawStops() {
+  stopsBox.replaceChildren();
+  stops.forEach((c, i) => {
+    const wrap = document.createElement('span');
+    wrap.className = 'stop';
+    const inp = document.createElement('input');
+    inp.type = 'color';
+    inp.value = c;
+    inp.setAttribute('aria-label', `Gradient color ${i + 1}`);
+    inp.addEventListener('input', () => { stops[i] = inp.value; refreshGrad(); });
+    wrap.append(inp);
+    if (stops.length > 2) {
+      const x = document.createElement('button');
+      x.className = 'x';
+      x.textContent = '×';
+      x.title = 'Remove this color';
+      x.addEventListener('mousedown', (e) => e.preventDefault());
+      x.addEventListener('click', () => { stops.splice(i, 1); drawStops(); });
+      wrap.append(x);
+    }
+    stopsBox.append(wrap);
+  });
+  if (stops.length < MAX_STOPS) {
+    const add = document.createElement('button');
+    add.className = 'btn';
+    add.textContent = '+ Add color';
+    add.addEventListener('mousedown', (e) => e.preventDefault());
+    add.addEventListener('click', () => { stops.push(stops[stops.length - 1]); drawStops(); });
+    stopsBox.append(add);
+  }
+  refreshGrad();
+}
+
+const presetBox = document.getElementById('gradPresets');
+for (const [name, list] of GRAD_PRESETS) {
+  const b = document.createElement('button');
+  b.className = 'preset';
+  b.textContent = name;
+  b.style.background = `linear-gradient(90deg, ${list.join(', ')})`;
+  b.addEventListener('mousedown', (e) => e.preventDefault());
+  b.addEventListener('click', () => { stops = [...list]; drawStops(); });
+  presetBox.append(b);
+}
+
+// Color at position t (0 to 1) along the stops.
+function mix(t) {
+  const rgb = stops.map(hexToRgb);
+  const x = t * (rgb.length - 1);
+  const i = Math.min(Math.floor(x), rgb.length - 2);
+  const f = x - i;
+  return rgb[i].map((v, k) => v + (rgb[i + 1][k] - v) * f);
+}
+
+// Returns the gradient-colored version of `part` (its old colors removed).
+// step: letters per color. Spaces and line breaks never get their own color.
+function gradientPart(part, step) {
+  const plain = part.replace(/<#[0-9a-f]{3}([0-9a-f]{3})?>/gi, '');
+  const items = []; // [text, chunk index or null]
+  let letters = 0;
+  for (const piece of plain.split(/(<br>)/i).filter(Boolean)) {
+    if (isBr(piece)) { items.push([piece, null]); continue; }
+    for (const ch of piece) {
+      if (/\s/.test(ch)) { items.push([ch, null]); continue; }
+      items.push([ch, Math.floor(letters / step)]);
+      letters++;
+    }
+  }
+  const chunks = items.reduce((m, [, c]) => (c === null ? m : Math.max(m, c + 1)), 0);
+  let out = '', last = null;
+  for (const [text, c] of items) {
+    if (c !== null && c !== last) {
+      out += `<#${rgbToCode(mix(chunks > 1 ? c / (chunks - 1) : 0), false)}>`;
+      last = c;
+    }
+    out += text;
+  }
+  return out;
+}
+
+// Works out the whole new caption, choosing the smoothest step that fits.
+function planGradient() {
+  const s = ta.value;
+  let a = snap(s, ta.selectionStart, false), b = snap(s, ta.selectionEnd, true);
+  const whole = a === b;
+  if (whole) { a = 0; b = s.length; }
+  const after = s.slice(b);
+  const restore = after && colorAt(s, b) ? colorAt(s, b) : '';
+  const build = (step) => {
+    const part = gradientPart(s.slice(a, b), step);
+    return { step, part, text: tidy(s.slice(0, a) + part + restore + after), caretRaw: a + part.length, a, b, whole };
+  };
+  // Smallest number of letters per color that still fits; for long captions this gets coarser.
+  const letters = s.slice(a, b).replace(/<#[0-9a-f]{3}([0-9a-f]{3})?>|<br>|\s/gi, '').length;
+  let best = null;
+  for (let step = 1; step <= Math.max(1, letters); step++) {
+    const p = build(step);
+    if (p.text.length <= LIMIT) return p;
+    if (!best || p.text.length < best.text.length) best = p;
+  }
+  return best;
+}
+
+const stepName = (step) => step === 1 ? 'every letter' : `every ${step} letters`;
+
+function refreshGrad() {
+  gradBar.style.background = `linear-gradient(90deg, ${stops.join(', ')})`;
+  if (!gradCard.open) return;
+  const p = planGradient();
+  renderInto(gradSample, tidy(p.part), Infinity, 'Type a caption first');
+  const has = /\S/.test(ta.value.slice(p.a, p.b).replace(/<#[0-9a-f]{3}([0-9a-f]{3})?>/gi, ''));
+  const over = p.text.length > LIMIT;
+  gradInfo.textContent = !has ? '' : `Changes color ${stepName(p.step)}. Caption would be ${p.text.length} / ${LIMIT}${over ? ', too long' : ''}.`;
+  gradInfo.classList.toggle('over', over);
+}
+
+const applyGrad = document.getElementById('applyGrad');
+applyGrad.addEventListener('mousedown', (e) => e.preventDefault());
+applyGrad.addEventListener('click', () => {
+  const p = planGradient();
+  if (!/\S/.test(ta.value)) { ta.focus(); return; }
+  const untidied = ta.value.slice(0, p.a) + p.part; // caret goes right after the faded text
+  ta.value = p.text;
+  ta.focus();
+  const caret = posAfterVisible(ta.value, visibleBefore(untidied, untidied.length));
+  ta.setSelectionRange(caret, caret);
+  update();
+});
+gradCard.addEventListener('toggle', refreshGrad);
+document.addEventListener('selectionchange', () => { if (document.activeElement === ta) refreshGrad(); });
+drawStops();
 
 // Remember the selection so the color picker dialog doesn't lose it.
 let saved = null;
@@ -457,7 +666,7 @@ document.getElementById('copyStar').addEventListener('click', async () => {
   msg.textContent = 'Copied!';
   setTimeout(() => { msg.textContent = ''; }, 2000);
 });
-document.getElementById('dark').addEventListener('change', (e) => document.getElementById('preview').classList.toggle('dark', e.target.checked));
+document.getElementById('dark').addEventListener('change', (e) => document.querySelectorAll('.preview').forEach((p) => p.classList.toggle('dark', e.target.checked)));
 
 // Theme: light, warm dark (default), or the hidden pure black. Clicking the moon in dark mode reveals the black option.
 const root = document.documentElement;
