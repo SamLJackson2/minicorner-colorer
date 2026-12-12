@@ -109,7 +109,7 @@
   .preview {
     border-radius: 12px; padding: 14px 16px; min-height: 56px; font-size: 20px; line-height: 1.4;
     font-family: "Segoe UI Rounded", "Arial Rounded MT Bold", "Nunito", system-ui, sans-serif;
-    background: #fffdf8; color: #3a3442; border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere;
+    background: #fffdf8; color: #443322; border: 1px solid var(--line); white-space: pre-wrap; overflow-wrap: anywhere;
   }
   .preview.dark { background: #2c2838; color: #f2eff7; border-color: #2c2838; }
   .preview .cut { opacity: .3; text-decoration: line-through; }
@@ -230,6 +230,9 @@
 'use strict';
 
 const LIMIT = 92; // MiniCorner description limit, codes included
+// MiniCorner's normal text color (dark brown), matched by eye in game. </color> is blocked,
+// so coloring a selection switches back with this code instead.
+const DEFAULT_TEXT = '<#432>';
 const COLORS = [
   ['F00', 'Red'], ['F60', 'Orange'], ['FA0', 'Amber'], ['FF0', 'Yellow'], ['8F0', 'Lime'], ['0C0', 'Green'],
   ['0FA', 'Mint'], ['0FF', 'Cyan'], ['0AF', 'Sky blue'], ['05F', 'Blue'], ['80F', 'Purple'], ['C0F', 'Violet'],
@@ -262,12 +265,16 @@ function normColor(t) {
   return `<#${h}>`;
 }
 
-// Remove wasted characters: a color right before another color, or a color that is already active.
+// Remove wasted characters. A color is only written right before text you can see, so these go away:
+// a color right before another color, a color that is already active (the caption starts in the
+// normal brown), and a color that would only cover spaces or line breaks.
 // A color at the very end is kept, since the user is probably about to type.
 function tidy(s) {
-  let out = '', active = null, pending = null;
+  let out = '', active = DEFAULT_TEXT, pending = null;
   for (const t of tokens(s)) {
     if (isColor(t)) { pending = normColor(t); continue; }
+    const visible = !isBr(t) && !(typeof isFx === 'function' && isFx(t)) && /\S/.test(t);
+    if (!visible) { out += t; continue; } // spaces, line breaks and other codes keep the pending color waiting
     if (pending && pending !== active) { out += pending; active = pending; }
     pending = null;
     out += t;
@@ -310,6 +317,12 @@ function snap(s, pos, toEnd) {
   return pos;
 }
 
+// The selection, pushed outside any code. A plain cursor stays a plain cursor.
+function selRange(s) {
+  if (ta.selectionStart === ta.selectionEnd) { const p = snap(s, ta.selectionStart, true); return [p, p]; }
+  return [snap(s, ta.selectionStart, false), snap(s, ta.selectionEnd, true)];
+}
+
 function colorAt(s, pos) {
   let i = 0, c = null;
   for (const t of tokens(s)) {
@@ -332,8 +345,7 @@ function setText(next, caretVisible) {
 
 function applyColor(hex) {
   const s = ta.value;
-  const a = snap(s, ta.selectionStart, false);
-  const b = snap(s, ta.selectionEnd, true);
+  const [a, b] = selRange(s);
   const tag = `<#${hex}>`;
   if (a === b) {
     setText(s.slice(0, a) + tag + s.slice(a), visibleBefore(s, a));
@@ -341,8 +353,10 @@ function applyColor(hex) {
   }
   // Color only the selection: afterwards, switch back to the color that was there before.
   const after = s.slice(b);
-  const restore = after && colorAt(s, b) ? colorAt(s, b) : '';
-  setText(s.slice(0, a) + tag + s.slice(a, b) + restore + after, visibleBefore(s, b));
+  const restore = after ? (colorAt(s, b) || DEFAULT_TEXT) : '';
+  const inside = s.slice(a, b).replace(/<#[0-9a-f]{3}([0-9a-f]{3})?>/gi, ''); // old colors in the selection are replaced
+  const next = s.slice(0, a) + tag + inside + restore + after;
+  setText(next, visibleBefore(next, a + tag.length + inside.length));
 }
 
 function render() { renderInto(document.getElementById('preview'), ta.value, LIMIT, 'Your caption will appear here'); }
@@ -409,8 +423,7 @@ for (const [hex, name] of COLORS) {
 // Symbols: insert at the cursor. A bracket pair wraps the selection, or puts the cursor between the brackets.
 function insertSymbol(sym) {
   const s = ta.value;
-  const a = snap(s, ta.selectionStart, false);
-  const b = snap(s, ta.selectionEnd, true);
+  const [a, b] = selRange(s);
   let next, caret;
   if (PAIRS.has(sym)) {
     next = s.slice(0, a) + sym[0] + s.slice(a, b) + sym[1] + s.slice(b);
@@ -577,11 +590,11 @@ function gradientPart(part, step) {
 // Works out the whole new caption, choosing the smoothest step that fits.
 function planGradient() {
   const s = ta.value;
-  let a = snap(s, ta.selectionStart, false), b = snap(s, ta.selectionEnd, true);
+  let [a, b] = selRange(s);
   const whole = a === b;
   if (whole) { a = 0; b = s.length; }
   const after = s.slice(b);
-  const restore = after && colorAt(s, b) ? colorAt(s, b) : '';
+  const restore = after ? (colorAt(s, b) || DEFAULT_TEXT) : '';
   const build = (step) => {
     const part = gradientPart(s.slice(a, b), step);
     return { step, part, text: tidy(s.slice(0, a) + part + restore + after), caretRaw: a + part.length, a, b, whole };
