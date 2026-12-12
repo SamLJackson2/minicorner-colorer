@@ -39,6 +39,11 @@
   }
   .swatch:hover, .swatch:focus-visible { transform: scale(1.12); box-shadow: 0 0 0 2px var(--accent); outline: none; }
   .custom { display: flex; align-items: center; gap: 10px; margin-top: 12px; flex-wrap: wrap; font-size: 14px; }
+  .symcard summary { font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; list-style: none; }
+  .symcard summary::-webkit-details-marker { display: none; }
+  .symcard summary::before { content: "▸"; color: var(--muted); transition: transform .15s; display: inline-block; }
+  .symcard[open] summary::before { transform: rotate(90deg); }
+  .symcard[open] summary { margin-bottom: 12px; }
   .symgroup { margin: 0 0 10px; }
   .symgroup:last-child { margin-bottom: 0; }
   .symgroup h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
@@ -90,6 +95,19 @@
       <span id="count" class="count"></span>
     </div>
     <p id="warn" class="warn" hidden></p>
+
+    <p class="label" style="margin-top: 14px;">Preview
+      <label class="bgtoggle"><input type="checkbox" id="dark"> Dark background</label>
+    </p>
+    <div id="preview" class="preview"></div>
+
+    <div class="row" style="margin-top: 12px;">
+      <button class="btn primary" id="copy">Copy caption</button>
+      <button class="btn" id="removeColors">Remove colors</button>
+      <button class="btn" id="clear">Clear</button>
+      <span id="copied" class="copied"></span>
+    </div>
+    <p class="hint" style="margin: 8px 0 0;">Then paste it into your MiniCorner post description.</p>
   </div>
 
   <div class="card">
@@ -102,27 +120,10 @@
     </div>
   </div>
 
-  <div class="card">
-    <p class="label">3. Add symbols <span class="hint">1 character each. Click to add at the cursor</span></p>
+  <details class="card symcard">
+    <summary>Add symbols <span class="hint">Optional. ♥ ★ ♪ and more, 1 character each</span></summary>
     <div id="symbols"></div>
-  </div>
-
-  <div class="card">
-    <p class="label">4. Preview
-      <label class="bgtoggle"><input type="checkbox" id="dark"> Dark background</label>
-    </p>
-    <div id="preview" class="preview"></div>
-  </div>
-
-  <div class="card">
-    <div class="row">
-      <button class="btn primary" id="copy">Copy caption</button>
-      <button class="btn" id="removeColors">Remove colors</button>
-      <button class="btn" id="clear">Clear</button>
-      <span id="copied" class="copied"></span>
-    </div>
-    <p class="hint" style="margin: 10px 0 0;">Then paste it into your MiniCorner post description.</p>
-  </div>
+  </details>
 
   <div class="card">
     <p class="label">How it works</p>
