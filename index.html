@@ -6,21 +6,50 @@
 <title>MiniCorner Text Coloring</title>
 <meta name="claude:search" content="A simple text coloring tool for Petit Planet MiniCorner captions. Type a caption, select words and click color swatches; the page inserts the shortest color codes, offers symbols confirmed to show in game, shows a colored preview and counts characters against the 92-character limit. Then copy the caption and paste it into MiniCorner.">
 <meta name="description" content="Color your Petit Planet MiniCorner captions and add symbols without typing code.">
-<meta name="color-scheme" content="light">
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('minicorner.theme') || 'dark'; } catch { document.documentElement.dataset.theme = 'dark'; }</script>
 <style>
-  :root { --bg: #f6f1ea; --ink: #3a3442; --muted: #8a8294; --line: #e6ddd2; --accent: #ff7fa3; --bad: #e5484d; --ok: #3bb273; }
+  :root {
+    --bg: #f6f1ea; --ink: #3a3442; --muted: #8a8294; --line: #e6ddd2; --accent: #ff7fa3; --bad: #e5484d; --ok: #3bb273;
+    --card: #fff; --field: #fffdfa; --shadow: rgba(0,0,0,.06); --code-bg: #fff2f6; --code-ink: #c23a6d; --link: #d6457a;
+    color-scheme: light;
+  }
+  /* Warm dark (default) */
+  :root[data-theme=dark] {
+    --bg: #211b18; --ink: #f2e8de; --muted: #a8988c; --line: #463b34; --card: #2d2521; --field: #372d28;
+    --shadow: rgba(0,0,0,.3); --code-bg: #43272f; --code-ink: #ff9cbf; --link: #ff8fb4; color-scheme: dark;
+  }
+  /* Hidden pure black option */
+  :root[data-theme=black] {
+    --bg: #000; --ink: #ececec; --muted: #8e8e8e; --line: #2b2b2b; --card: #0c0c0c; --field: #151515;
+    --shadow: rgba(0,0,0,0); --code-bg: #2a1820; --code-ink: #ff9cbf; --link: #ff8fb4; color-scheme: dark;
+  }
+  .top { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .theme { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; flex-shrink: 0; }
+  .theme-row { display: flex; align-items: center; gap: 6px; }
+  .ticon { background: none; border: none; padding: 2px 4px; font: 18px/1 "Segoe UI Symbol", system-ui, sans-serif; color: var(--muted); cursor: pointer; opacity: .45; transition: opacity .15s, color .15s; }
+  .ticon.on { opacity: 1; color: var(--ink); }
+  #sun.on { color: #e8a317; }
+  #moon.on { color: #ffd98a; }
+  .switch { position: relative; width: 44px; height: 24px; border-radius: 12px; border: none; padding: 0; cursor: pointer; background: var(--line); transition: background .2s; }
+  .switch span { position: absolute; top: 3px; left: 3px; width: 18px; height: 18px; border-radius: 50%; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+  .switch[aria-checked=true] { background: var(--accent); }
+  .switch[aria-checked=true] span { transform: translateX(20px); }
+  .darker { font-size: 12px; color: var(--muted); display: inline-flex; align-items: center; gap: 5px; cursor: pointer; }
+  .darker[hidden] { display: none; }
+  .tip { position: fixed; z-index: 10; pointer-events: none; font-size: 11px; color: var(--muted); font-style: italic; }
+  .tip[hidden] { display: none; }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--bg); color: var(--ink); font-family: system-ui, "Segoe UI", sans-serif; }
   main { max-width: 640px; margin: 0 auto; padding: 24px 16px 40px; }
   h1 { font-size: 24px; margin: 0; }
   .sub { color: var(--muted); margin: 4px 0 20px; }
-  .card { background: #fff; border-radius: 16px; padding: 16px; box-shadow: 0 1px 4px rgba(0,0,0,.06); margin-bottom: 16px; }
+  .card { background: var(--card); border-radius: 16px; padding: 16px; box-shadow: 0 1px 4px var(--shadow); margin-bottom: 16px; }
   .label { font-weight: 600; font-size: 14px; margin: 0 0 8px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
   .hint { color: var(--muted); font-size: 13px; font-weight: 400; }
 
   textarea {
     width: 100%; min-height: 90px; resize: vertical; padding: 12px; border: 2px solid var(--line); border-radius: 12px;
-    font: 16px/1.5 ui-monospace, Consolas, monospace; color: var(--ink); background: #fffdfa;
+    font: 16px/1.5 ui-monospace, Consolas, monospace; color: var(--ink); background: var(--field);
   }
   textarea:focus { outline: none; border-color: var(--accent); }
   textarea.over { border-color: var(--bad); }
@@ -34,7 +63,7 @@
 
   .swatches { display: grid; grid-template-columns: repeat(auto-fill, minmax(44px, 1fr)); gap: 8px; }
   .swatch {
-    aspect-ratio: 1; border-radius: 50%; border: 3px solid #fff; cursor: pointer; padding: 0;
+    aspect-ratio: 1; border-radius: 50%; border: 3px solid var(--card); cursor: pointer; padding: 0;
     box-shadow: 0 0 0 1px var(--line); transition: transform .1s;
   }
   .swatch:hover, .swatch:focus-visible { transform: scale(1.12); box-shadow: 0 0 0 2px var(--accent); outline: none; }
@@ -49,14 +78,14 @@
   .symgroup h3 { font-size: 12px; font-weight: 600; color: var(--muted); margin: 0 0 6px; text-transform: uppercase; letter-spacing: .04em; }
   .syms { display: flex; flex-wrap: wrap; gap: 6px; }
   .sym {
-    min-width: 38px; height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: #fffdfa;
+    min-width: 38px; height: 38px; padding: 0 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--field);
     font: 19px/1 "Segoe UI Symbol", "Segoe UI", system-ui, sans-serif; color: var(--ink); cursor: pointer; transition: transform .1s;
   }
   .sym.wide { font-size: 15px; }
   .sym:hover, .sym:focus-visible { transform: scale(1.1); border-color: var(--accent); outline: none; }
   input[type=color] { width: 44px; height: 36px; border: none; padding: 0; background: none; cursor: pointer; }
 
-  button.btn { font: inherit; font-size: 14px; border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
+  button.btn { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 8px 14px; cursor: pointer; }
   button.btn:hover { border-color: var(--accent); }
   button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; font-size: 16px; padding: 12px 20px; }
   .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
@@ -75,16 +104,29 @@
   ol.how { margin: 0; padding-left: 20px; font-size: 14px; line-height: 1.6; }
   footer { color: var(--muted); font-size: 12px; text-align: center; margin-top: 8px; }
   .feedback { text-align: center; font-size: 14px; margin: 4px 0 12px; }
-  .feedback a { color: #d6457a; font-weight: 600; }
+  .feedback a { color: var(--link); font-weight: 600; }
   .thanks p { margin: 0 0 8px; font-size: 14px; line-height: 1.5; }
   .thanks .code-row { margin: 0 0 10px; }
-  .star-code { font: 700 18px ui-monospace, Consolas, monospace; letter-spacing: .04em; background: #fff2f6; color: #c23a6d; padding: 6px 12px; border-radius: 10px; user-select: all; }
+  .star-code { font: 700 18px ui-monospace, Consolas, monospace; letter-spacing: .04em; background: var(--code-bg); color: var(--code-ink); padding: 6px 12px; border-radius: 10px; user-select: all; }
 </style>
 </head>
 <body>
 <main>
-  <h1>MiniCorner Text Coloring</h1>
-  <p class="sub">Color your Petit Planet MiniCorner captions and add symbols without typing any code.</p>
+  <div class="top">
+    <div>
+      <h1>MiniCorner Text Coloring</h1>
+      <p class="sub">Color your Petit Planet MiniCorner captions and add symbols without typing any code.</p>
+    </div>
+    <div class="theme">
+      <div class="theme-row">
+        <button class="ticon" id="sun" aria-label="Light mode">&#9728;&#xFE0E;</button>
+        <button class="switch" id="themeSwitch" role="switch" aria-checked="true" aria-label="Dark mode"><span></span></button>
+        <button class="ticon" id="moon" aria-label="Dark mode">&#9790;</button>
+      </div>
+      <label class="darker" id="darkerRow" hidden><input type="checkbox" id="darker"> Pure black</label>
+    </div>
+  </div>
+  <div class="tip" id="tip" hidden>darker?</div>
 
   <div class="card">
     <p class="label">1. Type your caption <span class="hint">Press Enter for a new line</span></p>
@@ -416,6 +458,42 @@ document.getElementById('copyStar').addEventListener('click', async () => {
   setTimeout(() => { msg.textContent = ''; }, 2000);
 });
 document.getElementById('dark').addEventListener('change', (e) => document.getElementById('preview').classList.toggle('dark', e.target.checked));
+
+// Theme: light, warm dark (default), or the hidden pure black. Clicking the moon in dark mode reveals the black option.
+const root = document.documentElement;
+const sun = document.getElementById('sun'), moon = document.getElementById('moon');
+const themeSwitch = document.getElementById('themeSwitch');
+const darkerRow = document.getElementById('darkerRow'), darker = document.getElementById('darker');
+const tip = document.getElementById('tip');
+function applyTheme(t) {
+  root.dataset.theme = t;
+  const dark = t !== 'light';
+  themeSwitch.setAttribute('aria-checked', String(dark));
+  sun.classList.toggle('on', !dark);
+  moon.classList.toggle('on', dark);
+  if (!dark) darkerRow.hidden = true;      // back to light: hide and uncheck the secret option
+  if (t === 'black') darkerRow.hidden = false;
+  darker.checked = t === 'black';
+  if (!darkerRow.hidden || !dark) tip.hidden = true;
+  try { localStorage.setItem('minicorner.theme', t); } catch {}
+}
+const current = () => root.dataset.theme || 'dark';
+themeSwitch.addEventListener('click', () => applyTheme(current() === 'light' ? 'dark' : 'light'));
+sun.addEventListener('click', () => applyTheme('light'));
+moon.addEventListener('click', () => {
+  if (current() === 'light') { applyTheme('dark'); return; }
+  darkerRow.hidden = false;
+  tip.hidden = true;
+});
+moon.addEventListener('mousemove', (e) => {
+  if (current() === 'light' || !darkerRow.hidden) return;
+  tip.style.left = `${e.clientX + 60 > innerWidth ? e.clientX - 52 : e.clientX + 14}px`; // flip left near the screen edge
+  tip.style.top = `${e.clientY + 10}px`;
+  tip.hidden = false;
+});
+moon.addEventListener('mouseleave', () => { tip.hidden = true; });
+darker.addEventListener('change', () => applyTheme(darker.checked ? 'black' : 'dark'));
+applyTheme(['light', 'dark', 'black'].includes(current()) ? current() : 'dark');
 
 try { ta.value = localStorage.getItem('minicorner.colorer.text') || ''; } catch {}
 update();
