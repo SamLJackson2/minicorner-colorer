@@ -1,7 +1,7 @@
-# Petit Planet Text Color Picker
+# MiniCorner Text Coloring
 
-A simple page for adding colored text to Petit Planet MiniCorner posts and chat messages, without typing any code.
-Type your text, click colors, check the preview, then copy and paste it into the game.
+A simple page for coloring Petit Planet MiniCorner captions without typing any code.
+Type your caption, click colors, check the preview, then copy and paste it into MiniCorner.
 
 It uses the shortest color codes so you can fit as much text as possible in MiniCorner's 92-character limit.
 
